@@ -1,0 +1,114 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  DOCTOR
+  PATIENT
+}
+
+enum AppointmentStatus {
+  HOLD
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum NotificationStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum NotificationType {
+  BOOKING_CONFIRMATION
+  APPOINTMENT_REMINDER
+  CANCELLATION
+  MEDICATION_REMINDER
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      Role     @default(PATIENT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  doctorProfile DoctorProfile?
+  
+  patientAppointments Appointment[] @relation("PatientAppointments")
+  doctorAppointments  Appointment[] @relation("DoctorAppointments")
+}
+
+model DoctorProfile {
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id])
+  specialization String
+  workingHours   String   // e.g., "09:00-17:00"
+  slotDuration   Int      // in minutes, e.g., 30
+  
+  leaves Leave[]
+}
+
+model Leave {
+  id              String        @id @default(uuid())
+  doctorProfileId String
+  doctorProfile   DoctorProfile @relation(fields: [doctorProfileId], references: [id])
+  date            DateTime      @db.Date
+}
+
+model Appointment {
+  id        String            @id @default(uuid())
+  patientId String
+  patient   User              @relation("PatientAppointments", fields: [patientId], references: [id])
+  doctorId  String
+  doctor    User              @relation("DoctorAppointments", fields: [doctorId], references: [id])
+  startTime DateTime
+  endTime   DateTime
+  status    AppointmentStatus @default(HOLD)
+  expiresAt DateTime?         // For slot hold mechanism
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  calendarEventId String?   // Google Calendar Event ID
+
+  medicalRecord MedicalRecord?
+}
+
+model MedicalRecord {
+  id            String      @id @default(uuid())
+  appointmentId String      @unique
+  appointment   Appointment @relation(fields: [appointmentId], references: [id])
+
+  symptoms          String?
+  preVisitSummary   String?
+  urgencyLevel      String? // Low, Medium, High
+  
+  postVisitNotes    String?
+  prescription      String?
+  postVisitSummary  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model NotificationQueue {
+  id        String             @id @default(uuid())
+  type      NotificationType
+  status    NotificationStatus @default(PENDING)
+  payload   String             // JSON stringified payload
+  retryCount Int               @default(0)
+  error     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

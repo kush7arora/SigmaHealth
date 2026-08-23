@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+.agents/
+.claude/
+.windsurf/
+skills-lock.json
+prisma.config.ts
+prisma/migrations/
